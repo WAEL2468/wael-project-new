@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سجل الحصص والحضور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&family=Tajawal:wght@400;500;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.js"></script>
+<style>
+  :root{
+    --bg: #263239;
+    --bg-2: #2f3d45;
+    --paper: #fbf8f1;
+    --rule: #b9d3e6;
+    --margin: #d1495b;
+    --ink: #22303a;
+    --ink-soft: #6c7a82;
+    --present: #3f9142;
+    --absent: #c1443c;
+    --exam: #7c5cbf;
+    --paid: #2f9e8f;
+    --unpaid: #d98c33;
+    --gold: #cf9f3f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;font-family:'Tajawal',sans-serif;color:var(--ink);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 40px),
+      linear-gradient(165deg, var(--bg), var(--bg-2));
+    min-height:100vh;
+  }
+  h1,h2,h3{font-family:'Cairo',sans-serif;margin:0;}
+  .app{max-width:900px;margin:0 auto;padding:20px 14px 60px;}
+
+  /* ---------- TOPBAR ---------- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    color:#f2ede0;margin-bottom:18px;flex-wrap:wrap;gap:10px;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand .badge{
+    width:38px;height:38px;border-radius:10px;background:var(--gold);
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    box-shadow:0 4px 10px rgba(0,0,0,0.3);
+  }
+  .brand h1{font-size:19px;}
+  .who{font-size:13px;color:#c9d3d6;}
+  .btn{
+    font-family:'Tajawal',sans-serif;font-weight:700;font-size:13px;
+    border:none;border-radius:10px;padding:9px 14px;cursor:pointer;
+    background:var(--gold);color:#2a1f05;box-shadow:0 3px 8px rgba(0,0,0,0.25);
+  }
+  .btn.ghost{background:rgba(255,255,255,0.1);color:#f2ede0;}
+  .btn.small{padding:6px 10px;font-size:12px;border-radius:8px;}
+  .btn.danger{background:var(--absent);color:#fff;}
+  .btn.present{background:var(--present);color:#fff;}
+  .btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  /* ---------- CARD / REGISTER PAGE ---------- */
+  .register{
+    background:var(--paper);border-radius:14px;position:relative;
+    box-shadow:0 18px 40px -14px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(0,0,0,0.05);
+    padding:22px 22px 22px 44px;margin-bottom:18px;
+    background-image:
+      linear-gradient(90deg, transparent 26px, var(--margin) 26px, var(--margin) 28px, transparent 28px),
+      repeating-linear-gradient(0deg, transparent 0 33px, var(--rule) 33px 34px);
+  }
+  .register h2{font-size:17px;margin-bottom:14px;color:var(--ink);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:11px;font-weight:700;color:var(--ink-soft);}
+  .field input, .field select{
+    padding:8px 10px;border-radius:8px;border:1px solid #d8d0bd;
+    font-family:'Tajawal',sans-serif;font-size:14px;background:#fff;color:var(--ink);
+  }
+
+  /* ---------- AUTH SCREEN ---------- */
+  .center-screen{
+    min-height:80vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;padding:20px;
+  }
+  .role-cards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+  .role-card{
+    width:220px;background:var(--paper);border-radius:16px;padding:26px 18px;text-align:center;
+    cursor:pointer;box-shadow:0 16px 34px -12px rgba(0,0,0,0.5);transition:transform .15s;
+  }
+  .role-card:hover{transform:translateY(-4px);}
+  .role-card .icon{font-size:38px;margin-bottom:10px;}
+  .role-card h3{font-size:16px;margin-bottom:6px;color:var(--ink);}
+  .role-card p{font-size:12px;color:var(--ink-soft);margin:0;}
+
+  .teacher-list{display:flex;flex-direction:column;gap:8px;width:100%;max-width:340px;}
+  .teacher-pick{
+    background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;
+    display:flex;justify-content:space-between;align-items:center;font-weight:700;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,0.06);
+  }
+  .teacher-pick:hover{box-shadow:inset 0 0 0 1px var(--gold);}
+
+  /* ---------- TABS ---------- */
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab{
+    padding:9px 16px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:700;font-size:13px;
+    color:#e6e1d3;background:rgba(255,255,255,0.06);
+  }
+  .tab.active{background:var(--paper);color:var(--ink);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  /* ---------- LISTS ---------- */
+  .list-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 4px;border-bottom:1px dashed #d8d0bd;font-size:14px;
+  }
+  .list-item:last-child{border-bottom:none;}
+  .list-item .name{font-weight:700;}
+  .pill{
+    font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;color:#fff;
+  }
+  .pill.present{background:var(--present);}
+  .pill.absent{background:var(--absent);}
+  .pill.paid{background:var(--paid);}
+  .pill.unpaid{background:var(--unpaid);}
+  .pill.exam{background:var(--exam);}
+
+  .empty{color:var(--ink-soft);font-size:13px;text-align:center;padding:20px 0;}
+
+  /* ---------- SESSION QR ---------- */
+  .qr-box{
+    display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;justify-content:center;
+  }
+  #qrCanvasHolder{
+    background:#fff;padding:14px;border-radius:14px;box-shadow:0 8px 18px rgba(0,0,0,0.15);
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+  }
+  .token-text{font-family:'IBM Plex Mono',monospace;font-size:20px;letter-spacing:3px;font-weight:600;}
+  .live-list{flex:1;min-width:220px;}
+
+  /* ---------- STUDENT CHECK-IN ---------- */
+  video{width:100%;max-width:340px;border-radius:14px;background:#000;}
+  #camWrap{position:relative;margin:0 auto;max-width:340px;}
+  .scan-frame{
+    position:absolute;inset:14%;border:3px solid var(--gold);border-radius:16px;pointer-events:none;
+  }
+  .name-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .name-chip{
+    padding:8px 14px;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.1);
+    cursor:pointer;font-weight:700;font-size:13px;
+  }
+  .name-chip.selected{background:var(--gold);color:#2a1f05;}
+
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(140%);
+    background:var(--ink);color:#fbf8f1;padding:13px 20px;border-radius:12px;font-weight:700;
+    box-shadow:0 10px 26px rgba(0,0,0,0.4);z-index:100;transition:transform .3s ease;max-width:90vw;text-align:center;
+  }
+  .toast.show{transform:translateX(-50%) translateY(0);}
+  .note{color:#aab5b9;font-size:12px;text-align:center;margin-top:16px;line-height:1.8;}
+  select#monthPick{margin-inline-start:auto;}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toast" id="toast">تم</div>
+
+<script>
+/* ================= STORAGE HELPERS ================= */
+async function sGet(key, shared){
+  try{ const r = await window.storage.get(key, !!shared); return r ? JSON.parse(r.value) : null; }
+  catch(e){ return null; }
+}
+async function sSet(key, value, shared){
+  try{ await window.storage.set(key, JSON.stringify(value), !!shared); return true; }
+  catch(e){ return false; }
+}
+async function sDelete(key, shared){
+  try{ await window.storage.delete(key, !!shared); }catch(e){}
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function shortToken(){
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s=''; for(let i=0;i<6;i++) s+=chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function monthKey(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function monthLabelAr(mk){
+  const names=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const [y,m]=mk.split('-'); return names[parseInt(m,10)-1]+' '+y;
+}
+
+/* ================= APP STATE ================= */
+let state = {
+  role:null,          // 'teacher' | 'student'
+  teacherId:null,
+  teacherName:null,
+  data:null,           // {classes, students, sessions, payments}
+  activeTab:'classes',
+  liveSessionId:null,
+  liveTimer:null,
+  camStream:null,
+  camTimer:null,
+  scannedToken:null,
+  scannedSessionInfo:null, // {teacherId, sessionId, classId, type}
+  pickedStudentId:null
+};
+
+async function loadTeacherData(teacherId){
+  const d = await sGet('teacher-'+teacherId+'-data', true);
+  return d || {classes:[], students:[], sessions:[], payments:{}};
+}
+async function saveTeacherData(){
+  await sSet('teacher-'+state.teacherId+'-data', state.data, true);
+}
+
+/* ================= RENDER ROOT ================= */
+function render(){
+  const app = document.getElementById('app');
+  if(!state.role){ app.innerHTML = roleScreen(); bindRoleScreen(); return; }
+  if(state.role==='teacher' && !state.teacherId){ app.innerHTML = teacherAuthScreen(); bindTeacherAuth(); return; }
+  if(state.role==='teacher'){ app.innerHTML = teacherApp(); bindTeacherApp(); return; }
+  if(state.role==='student'){ app.innerHTML = studentApp(); bindStudentApp(); return; }
+}
+
+/* ================= ROLE SCREEN ================= */
+function roleScreen(){
+  return `
+  <div class="center-screen">
+    <div style="text-align:center;color:#f2ede0;">
+      <h1 style="font-size:26px;">📋 سجل الحصص والحضور</h1>
+      <p style="color:#c9d3d6;margin-top:6px;">للمدرسين: تسجيل الحصص والحضور والامتحانات والمدفوعات — وتسجيل الحضور بالـ QR</p>
+    </div>
+    <div class="role-cards">
+      <div class="role-card" id="pickTeacher">
+        <div class="icon">🧑‍🏫</div>
+        <h3>أنا مدرس</h3>
+        <p>إدارة الصفوف، الحصص، الحضور، الامتحانات والمدفوعات</p>
+      </div>
+      <div class="role-card" id="pickStudent">
+        <div class="icon">🎓</div>
+        <h3>أنا طالب</h3>
+        <p>تسجيل حضوري بمسح كود QR الظاهر أمامي</p>
+      </div>
+    </div>
+    <p class="note" style="max-width:420px;">ملحوظة: حساب "المدرس" هنا حماية بسيطة (يوزر وباسورد) داخل التطبيق، مش نظام حماية بنكي — متسيبش بياناتك مع حد.</p>
+  </div>`;
+}
+function bindRoleScreen(){
+  document.getElementById('pickTeacher').onclick = ()=>{ state.role='teacher'; render(); };
+  document.getElementById('pickStudent').onclick = ()=>{ state.role='student'; render(); };
+}
+
+/* ================= TEACHER AUTH ================= */
+function teacherAuthScreen(){
+  return `
+  <div class="center-screen">
+    <h1 style="color:#f2ede0;font-size:22px;">تسجيل دخول المدرس</h1>
+
+    <div class="register" style="max-width:340px;width:100%;">
+      <h2>تسجيل الدخول</h2>
+      <div class="row" style="flex-direction:column;align-items:stretch;">
+        <div class="field"><label>اسم المستخدم</label><input id="loginUsername" placeholder="username"></div>
+        <div class="field"><label>كلمة المرور</label><input id="loginPassword" type="password" placeholder="••••••"></div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="loginBtn">دخول</button>
+        <button class="btn ghost" id="backRoleBtn">رجوع</button>
+      </div>
+      <p class="note" id="loginError" style="color:var(--absent);"></p>
+    </div>
+
+    <div class="register" style="max-width:340px;width:100%;">
+      <h2>مدرس جديد؟ سجّل حساب</h2>
+      <div class="row" style="flex-direction:column;align-items:stretch;">
+        <div class="field"><label>الاسم اللي هيظهر لك</label><input id="newTeacherName" placeholder="مثال: أ. محمد"></div>
+        <div class="field"><label>اسم المستخدم</label><input id="newTeacherUsername" placeholder="username"></div>
+        <div class="field"><label>كلمة المرور</label><input id="newTeacherPassword" type="password" placeholder="••••••"></div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="createTeacherBtn">إنشاء الحساب والدخول</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function bindTeacherAuth(){
+  document.getElementById('backRoleBtn').onclick = ()=>{ state.role=null; render(); };
+
+  document.getElementById('loginBtn').onclick = async ()=>{
+    const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+    const password = document.getElementById('loginPassword').value;
+    const errEl = document.getElementById('loginError');
+    if(!username || !password){ errEl.textContent = 'اكتب اسم المستخدم وكلمة المرور'; return; }
+    const list = await sGet('teachers-list', true) || [];
+    const t = list.find(x=>x.username===username);
+    if(!t || t.password !== password){ errEl.textContent = 'اسم المستخدم أو كلمة المرور غير صحيحة'; return; }
+    state.teacherId = t.id; state.teacherName = t.name;
+    state.data = await loadTeacherData(t.id);
+    render();
+  };
+
+  document.getElementById('createTeacherBtn').onclick = async ()=>{
+    const name = document.getElementById('newTeacherName').value.trim();
+    const username = document.getElementById('newTeacherUsername').value.trim().toLowerCase();
+    const password = document.getElementById('newTeacherPassword').value;
+    if(!name || !username || password.length<4){ showToast('اكتب الاسم واسم مستخدم وكلمة مرور 4 حروف على الأقل'); return; }
+    const list = await sGet('teachers-list', true) || [];
+    if(list.some(x=>x.username===username)){ showToast('اسم المستخدم ده مستخدم قبل كده، اختار اسم تاني'); return; }
+    const id = uid();
+    list.push({id, name, username, password});
+    await sSet('teachers-list', list, true);
+    state.teacherId = id; state.teacherName = name;
+    state.data = await loadTeacherData(id);
+    showToast('تم إنشاء الحساب، أهلًا ' + name);
+    render();
+  };
+}
+
+/* ================= TEACHER APP SHELL ================= */
+function teacherApp(){
+  return `
+  <div class="topbar">
+    <div class="brand"><div class="badge">📋</div><h1>سجل الحصص</h1></div>
+    <div style="text-align:left;">
+      <div class="who">مدرس: ${state.teacherName}</div>
+      <button class="btn ghost small" id="logoutBtn">خروج</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab" data-tab="classes">👥 الصفوف والطلاب</div>
+    <div class="tab" data-tab="sessions">🕘 الحصص والحضور</div>
+    <div class="tab" data-tab="exams">📝 الامتحانات</div>
+    <div class="tab" data-tab="payments">💳 المدفوعات</div>
+  </div>
+  <div id="tabPanels"></div>
+  <p class="note">بيانات المدرسين مخزّنة في مساحة مشتركة داخل هذا التطبيق — أي حد يعرف اسم المستخدم وكلمة المرور يقدر يدخل على البيانات، فمحدش يشارك بياناته مع حد.</p>
+  `;
+}
+
+function bindTeacherApp(){
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.onclick = ()=>{ state.activeTab = t.dataset.tab; renderTabs(); };
+  });
+  document.getElementById('logoutBtn').onclick = ()=>{
+    stopLivePolling();
+    state.teacherId=null; state.teacherName=null; state.data=null; state.role=null;
+    render();
+  };
+  renderTabs();
+}
+
+function renderTabs(){
+  document.querySelectorAll('.tab').forEach(t=> t.classList.toggle('active', t.dataset.tab===state.activeTab));
+  const panels = document.getElementById('tabPanels');
+  if(state.activeTab==='classes') { panels.innerHTML = classesPanel(); bindClassesPanel(); }
+  if(state.activeTab==='sessions') { panels.innerHTML = sessionsPanel('lesson'); bindSessionsPanel('lesson'); }
+  if(state.activeTab==='exams') { panels.innerHTML = sessionsPanel('exam'); bindSessionsPanel('exam'); }
+  if(state.activeTab==='payments') { panels.innerHTML = paymentsPanel(); bindPaymentsPanel(); }
+}
+
+/* ================= CLASSES PANEL ================= */
+function classesPanel(){
+  const classes = state.data.classes;
+  return `
+  <div class="register">
+    <h2>إضافة صف جديد</h2>
+    <div class="row">
+      <div class="field" style="flex:1;"><label>اسم الصف</label><input id="newClassName" placeholder="مثال: الصف الثالث الثانوي"></div>
+      <div class="field" style="width:130px;"><label>الاشتراك الشهري (اختياري)</label><input id="newClassFee" placeholder="مثال: 300"></div>
+      <button class="btn" id="addClassBtn" style="align-self:flex-end;">إضافة الصف</button>
+    </div>
+  </div>
+  ${classes.length===0 ? '<p class="empty">لا يوجد صفوف بعد — أضف صف جديد بالأعلى.</p>' : classes.map(c=>classCardHtml(c)).join('')}
+  `;
+}
+function classCardHtml(c){
+  const students = state.data.students.filter(s=>s.classId===c.id);
+  return `
+  <div class="register">
+    <h2>${c.name} ${c.fee ? `<span class="pill unpaid" style="margin-inline-start:8px;">${c.fee} جنيه/شهر</span>`:''}</h2>
+    <div class="row" style="margin-bottom:10px;">
+      <div class="field" style="flex:1;"><input placeholder="اسم الطالب" class="newStudentName" data-class="${c.id}"></div>
+      <button class="btn small addStudentBtn" data-class="${c.id}">+ إضافة طالب</button>
+      <button class="btn danger small delClassBtn" data-class="${c.id}">حذف الصف</button>
+    </div>
+    ${students.length===0 ? '<p class="empty">لا يوجد طلاب في هذا الصف بعد.</p>' :
+      students.map(s=>`
+        <div class="list-item">
+          <span class="name">${s.name}</span>
+          <span>
+            <button class="btn ghost small delStudentBtn" data-id="${s.id}">حذف</button>
+          </span>
+        </div>`).join('')}
+  </div>`;
+}
+function bindClassesPanel(){
+  document.getElementById('addClassBtn').onclick = async ()=>{
+    const name = document.getElementById('newClassName').value.trim();
+    const fee = document.getElementById('newClassFee').value.trim();
+    if(!name){ showToast('اكتب اسم الصف'); return; }
+    state.data.classes.push({id:uid(), name, fee: fee||null});
+    await saveTeacherData();
+    renderTabs();
+  };
+  document.querySelectorAll('.addStudentBtn').forEach(b=>{
+    b.onclick = async ()=>{
+      const classId = b.dataset.class;
+      const input = document.querySelector('.newStudentName[data-class="'+classId+'"]');
+      const name = input.value.trim();
+      if(!name){ showToast('اكتب اسم الطالب'); return; }
+      state.data.students.push({id:uid(), classId, name});
+      await saveTeacherData();
+      renderTabs();
+    };
+  });
+  document.querySelectorAll('.delStudentBtn').forEach(b=>{
+    b.onclick = async ()=>{
+      if(!confirm('حذف الطالب؟')) return;
+      state.data.students = state.data.students.filter(s=>s.id!==b.dataset.id);
+      await saveTeacherData();
+      renderTabs();
+    };
+  });
+  document.querySelectorAll('.delClassBtn').forEach(b=>{
+    b.onclick = async ()=>{
+      if(!confirm('حذف الصف وكل طلابه؟')) return;
+      const cid = b.dataset.class;
+      state.data.classes = state.data.classes.filter(c=>c.id!==cid);
+      state.data.students = state.data.students.filter(s=>s.classId!==cid);
+      await saveTeacherData();
+      renderTabs();
+    };
+  });
+}
+
+/* ================= SESSIONS / EXAMS PANEL ================= */
+function sessionsPanel(kind){
+  const classes = state.data.classes;
+  const sessions = state.data.sessions.filter(s=>s.type===kind).slice().sort((a,b)=>b.createdAt-a.createdAt);
+  const openSession = sessions.find(s=>s.status==='open');
+  return `
+  ${!openSession ? `
+  <div class="register">
+    <h2>${kind==='lesson' ? 'بدء حصة جديدة' : 'بدء امتحان جديد'}</h2>
+    ${classes.length===0 ? '<p class="empty">أضف صف وطلاب الأول من تبويب "الصفوف والطلاب".</p>' : `
+    <div class="row">
+      <div class="field" style="flex:1;">
+        <label>اختر الصف</label>
+        <select id="sessionClassPick">${classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      </div>
+      <button class="btn present" id="startSessionBtn">${kind==='lesson' ? '▶ بدء الحصة وعرض QR' : '▶ بدء الامتحان وعرض QR'}</button>
+    </div>`}
+  </div>` : liveSessionCard(openSession)}
+
+  <div class="register">
+    <h2>${kind==='lesson' ? 'سجل الحصص السابقة' : 'سجل الامتحانات السابقة'}</h2>
+    ${sessions.filter(s=>s.status==='closed').length===0 ? '<p class="empty">لا يوجد سجل بعد.</p>' :
+      sessions.filter(s=>s.status==='closed').map(s=>historyItemHtml(s)).join('')}
+  </div>
+  `;
+}
+
+function liveSessionCard(session){
+  const cls = state.data.classes.find(c=>c.id===session.classId);
+  return `
+  <div class="register" id="liveCard" data-session="${session.id}">
+    <h2>${session.type==='lesson'?'حصة مفتوحة الآن':'امتحان مفتوح الآن'} — ${cls ? cls.name : ''}</h2>
+    <div class="qr-box">
+      <div id="qrCanvasHolder">
+        <div id="qrcode"></div>
+        <div class="token-text">${session.token}</div>
+        <span style="font-size:11px;color:var(--ink-soft);">الكود اليدوي لو الكاميرا ما اشتغلتش</span>
+      </div>
+      <div class="live-list">
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn ghost small" id="enableNotifBtn">🔔 تفعيل تنبيه وصوت عند الحضور</button>
+        </div>
+        <div id="liveAttendanceList"><p class="empty">جارٍ تحميل الحضور…</p></div>
+        <div class="row" style="margin-top:12px;">
+          <button class="btn danger" id="closeSessionBtn">إنهاء ${session.type==='lesson'?'الحصة':'الامتحان'}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function historyItemHtml(s){
+  const cls = state.data.classes.find(c=>c.id===s.classId);
+  const roster = state.data.students.filter(st=>st.classId===s.classId);
+  const present = s.presentIds || [];
+  const dateStr = new Date(s.createdAt).toLocaleDateString('ar-EG');
+  return `
+  <div class="list-item" style="cursor:pointer;" onclick="this.nextElementSibling.style.display = this.nextElementSibling.style.display==='block' ? 'none':'block'">
+    <span class="name">${cls?cls.name:''} — ${dateStr}</span>
+    <span><span class="pill present">${present.length} حضر</span> <span class="pill absent">${roster.length-present.length} غاب</span></span>
+  </div>
+  <div style="display:none;padding:6px 4px 14px;">
+    ${roster.map(st=>`<div class="list-item"><span>${st.name}</span>${present.includes(st.id)?'<span class="pill present">حضر</span>':'<span class="pill absent">غاب</span>'}</div>`).join('')}
+  </div>`;
+}
+
+function bindSessionsPanel(kind){
+  const startBtn = document.getElementById('startSessionBtn');
+  if(startBtn){
+    startBtn.onclick = async ()=>{
+      const classId = document.getElementById('sessionClassPick').value;
+      const token = shortToken();
+      const session = {id:uid(), classId, type:kind, token, status:'open', createdAt:Date.now(), presentIds:[]};
+      state.data.sessions.push(session);
+      await saveTeacherData();
+      await sSet('lookup-'+token, {teacherId:state.teacherId, sessionId:session.id}, true);
+      renderTabs();
+    };
+  }
+  const liveCard = document.getElementById('liveCard');
+  if(liveCard){
+    const sessionId = liveCard.dataset.session;
+    setTimeout(()=>{
+      const holder = document.getElementById('qrcode');
+      const session = state.data.sessions.find(s=>s.id===sessionId);
+      if(holder && window.QRCode && session){
+        try{ new QRCode(holder, {text: session.token, width:200, height:200}); }
+        catch(e){ holder.innerHTML = '<p style="font-size:12px;color:#999;">تعذر عرض QR — استخدم الكود اليدوي</p>'; }
+      }
+    }, 30);
+    startLivePolling(sessionId);
+    document.getElementById('enableNotifBtn').onclick = async ()=>{
+      if(!window.Notification){ showToast('المتصفح لا يدعم الإشعارات'); return; }
+      const perm = await Notification.requestPermission();
+      showToast(perm==='granted' ? 'تم تفعيل التنبيهات ✅' : 'لم يتم منح إذن الإشعارات');
+    };
+    document.getElementById('closeSessionBtn').onclick = async ()=>{
+      if(!confirm('إنهاء الجلسة؟ باقي الطلاب هيتسجلوا غياب.')) return;
+      const session = state.data.sessions.find(s=>s.id===sessionId);
+      session.status = 'closed';
+      await saveTeacherData();
+      await sDelete('lookup-'+session.token, true);
+      stopLivePolling();
+      renderTabs();
+    };
+  } else {
+    stopLivePolling();
+  }
+}
+
+function renderLiveAttendance(session){
+  const el = document.getElementById('liveAttendanceList');
+  if(!el) return;
+  const roster = state.data.students.filter(st=>st.classId===session.classId);
+  const present = session.presentIds || [];
+  if(roster.length===0){ el.innerHTML = '<p class="empty">لا يوجد طلاب في هذا الصف.</p>'; return; }
+  el.innerHTML = roster.map(st=>`
+    <div class="list-item">
+      <span class="name">${st.name}</span>
+      ${present.includes(st.id) ? '<span class="pill present">✓ حضر</span>' : '<span class="pill absent">لسه</span>'}
+    </div>`).join('');
+}
+
+function startLivePolling(sessionId){
+  stopLivePolling();
+  state.liveSessionId = sessionId;
+  state.liveKnownPresent = null; // null = first poll, don't alert for pre-existing names
+  const poll = async ()=>{
+    const attend = await sGet('attend-'+state.teacherId+'-'+sessionId, true) || {presentIds:[]};
+    const session = state.data.sessions.find(s=>s.id===sessionId);
+    if(!session) return;
+    const newIds = attend.presentIds || [];
+    if(state.liveKnownPresent !== null){
+      const justArrived = newIds.filter(id => !state.liveKnownPresent.includes(id));
+      justArrived.forEach(id=>{
+        const st = state.data.students.find(s=>s.id===id);
+        const name = st ? st.name : 'طالب';
+        showToast('✅ ' + name + ' سجّل حضوره الآن');
+        playCheckinSound();
+        if(window.Notification && Notification.permission==='granted'){
+          try{ new Notification('تسجيل حضور', {body: name + ' حضر الحصة الآن'}); }catch(e){}
+        }
+      });
+    }
+    state.liveKnownPresent = newIds;
+    session.presentIds = newIds;
+    renderLiveAttendance(session);
+  };
+  poll();
+  state.liveTimer = setInterval(poll, 3000);
+}
+function stopLivePolling(){
+  if(state.liveTimer){ clearInterval(state.liveTimer); state.liveTimer=null; }
+  state.liveSessionId = null;
+  state.liveKnownPresent = null;
+}
+
+let _audioCtx = null;
+function playCheckinSound(){
+  try{
+    if(!_audioCtx) _audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const notes = [660, 990];
+    notes.forEach((freq,i)=>{
+      const osc = _audioCtx.createOscillator();
+      const gain = _audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, _audioCtx.currentTime + i*0.16);
+      gain.gain.exponentialRampToValueAtTime(0.2, _audioCtx.currentTime + i*0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, _audioCtx.currentTime + i*0.16 + 0.18);
+      osc.connect(gain); gain.connect(_audioCtx.destination);
+      osc.start(_audioCtx.currentTime + i*0.16);
+      osc.stop(_audioCtx.currentTime + i*0.16 + 0.19);
+    });
+  }catch(e){}
+}
+
+/* ================= PAYMENTS PANEL ================= */
+function paymentsPanel(){
+  const classes = state.data.classes;
+  const mk = state._paymentMonth || monthKey();
+  state._paymentMonth = mk;
+  return `
+  <div class="register">
+    <div class="row">
+      <h2 style="flex:1;">المدفوعات — ${monthLabelAr(mk)}</h2>
+      <select id="monthPick">${monthOptions(mk)}</select>
+    </div>
+  </div>
+  ${classes.length===0 ? '<p class="empty">أضف صف وطلاب الأول.</p>' : classes.map(c=>paymentClassHtml(c, mk)).join('')}
+  `;
+}
+function monthOptions(current){
+  const opts=[];
+  const now = new Date();
+  for(let i=-2;i<=1;i++){
+    const d = new Date(now.getFullYear(), now.getMonth()+i, 1);
+    const mk = monthKey(d);
+    opts.push(`<option value="${mk}" ${mk===current?'selected':''}>${monthLabelAr(mk)}</option>`);
+  }
+  return opts.join('');
+}
+function paymentClassHtml(c, mk){
+  const students = state.data.students.filter(s=>s.classId===c.id);
+  return `
+  <div class="register">
+    <h2>${c.name}</h2>
+    ${students.length===0 ? '<p class="empty">لا يوجد طلاب.</p>' :
+      students.map(s=>{
+        const paid = !!(state.data.payments[s.id+'_'+mk]);
+        return `<div class="list-item">
+          <span class="name">${s.name}</span>
+          <button class="btn small ${paid?'present':'danger'} payToggle" data-id="${s.id}">
+            ${paid ? '✓ دفع' : '✗ لسه ما دفعش'}
+          </button>
+        </div>`;
+      }).join('')}
+  </div>`;
+}
+function bindPaymentsPanel(){
+  document.getElementById('monthPick').onchange = (e)=>{ state._paymentMonth = e.target.value; renderTabs(); };
+  document.querySelectorAll('.payToggle').forEach(b=>{
+    b.onclick = async ()=>{
+      const sid = b.dataset.id;
+      const mk = state._paymentMonth;
+      const key = sid+'_'+mk;
+      state.data.payments[key] = !state.data.payments[key];
+      await saveTeacherData();
+      renderTabs();
+    };
+  });
+}
+
+/* ================= STUDENT CHECK-IN APP ================= */
+function studentApp(){
+  return `
+  <div class="topbar">
+    <div class="brand"><div class="badge">🎓</div><h1>تسجيل الحضور</h1></div>
+    <button class="btn ghost small" id="backRoleBtn2">رجوع</button>
+  </div>
+  <div class="register" id="studentFlow"></div>
+  <p class="note">امسح كود الـ QR الظاهر على شاشة المدرس، أو أدخل الكود يدويًا لو الكاميرا مش شغالة.</p>
+  `;
+}
+function bindStudentApp(){
+  document.getElementById('backRoleBtn2').onclick = ()=>{ stopCamera(); state.role=null; render(); };
+  renderStudentFlow();
+}
+
+function renderStudentFlow(){
+  const wrap = document.getElementById('studentFlow');
+  if(!state.scannedSessionInfo){
+    wrap.innerHTML = `
+      <h2>الخطوة 1: امسح كود الحصة</h2>
+      <div id="camWrap">
+        <video id="video" playsinline muted></video>
+        <div class="scan-frame"></div>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:center;">
+        <button class="btn" id="startCamBtn">📷 تشغيل الكاميرا</button>
+      </div>
+      <div class="row" style="margin-top:16px;justify-content:center;">
+        <div class="field"><label>أو أدخل الكود يدويًا</label>
+          <input id="manualCode" maxlength="6" style="text-transform:uppercase;letter-spacing:2px;text-align:center;font-family:'IBM Plex Mono',monospace;">
+        </div>
+        <button class="btn ghost" id="manualSubmitBtn" style="align-self:flex-end;">تأكيد</button>
+      </div>
+    `;
+    document.getElementById('startCamBtn').onclick = startCamera;
+    document.getElementById('manualSubmitBtn').onclick = ()=>{
+      const code = document.getElementById('manualCode').value.trim().toUpperCase();
+      if(code.length<4){ showToast('اكتب الكود كامل'); return; }
+      resolveToken(code);
+    };
+    return;
+  }
+  if(!state.pickedStudentId){
+    const info = state.scannedSessionInfo;
+    loadRosterForCheckIn(info).then(roster=>{
+      wrap.innerHTML = `
+        <h2>الخطوة 2: اختر اسمك</h2>
+        <div class="name-pick" id="namePick">
+          ${roster.length===0 ? '<p class="empty">لا يوجد طلاب مسجلين في هذا الصف.</p>' :
+            roster.map(s=>`<div class="name-chip" data-id="${s.id}">${s.name}</div>`).join('')}
+        </div>
+        <div class="row" style="margin-top:16px;">
+          <button class="btn present" id="confirmCheckinBtn" disabled>تأكيد الحضور</button>
+          <button class="btn ghost" id="rescanBtn">إلغاء / مسح كود تاني</button>
+        </div>
+      `;
+      let selected = null;
+      wrap.querySelectorAll('.name-chip').forEach(chip=>{
+        chip.onclick = ()=>{
+          wrap.querySelectorAll('.name-chip').forEach(c=>c.classList.remove('selected'));
+          chip.classList.add('selected');
+          selected = chip.dataset.id;
+          document.getElementById('confirmCheckinBtn').disabled = false;
+        };
+      });
+      document.getElementById('rescanBtn').onclick = ()=>{
+        state.scannedSessionInfo=null; state.scannedToken=null; renderStudentFlow();
+      };
+      document.getElementById('confirmCheckinBtn').onclick = async ()=>{
+        await confirmCheckIn(selected);
+      };
+    });
+    wrap.innerHTML = '<p class="empty">جارٍ تحميل كشف الطلاب…</p>';
+    return;
+  }
+  wrap.innerHTML = `
+    <div style="text-align:center;padding:20px 0;">
+      <div style="font-size:50px;">✅</div>
+      <h2>تم تسجيل حضورك بنجاح</h2>
+      <button class="btn ghost" id="anotherBtn" style="margin-top:14px;">تسجيل طالب تاني على نفس الجهاز</button>
+    </div>`;
+  document.getElementById('anotherBtn').onclick = ()=>{
+    state.scannedSessionInfo=null; state.scannedToken=null; state.pickedStudentId=null; renderStudentFlow();
+  };
+}
+
+async function loadRosterForCheckIn(info){
+  const data = await sGet('teacher-'+info.teacherId+'-data', true);
+  if(!data) return [];
+  return data.students.filter(s=>s.classId===info.classId);
+}
+
+async function resolveToken(token){
+  const info = await sGet('lookup-'+token, true);
+  if(!info){ showToast('الكود غير صحيح أو انتهت الحصة'); return; }
+  stopCamera();
+  state.scannedToken = token;
+  state.scannedSessionInfo = info;
+  renderStudentFlow();
+}
+
+async function confirmCheckIn(studentId){
+  if(!studentId){ showToast('اختر اسمك الأول'); return; }
+  const info = state.scannedSessionInfo;
+  const key = 'attend-'+info.teacherId+'-'+info.sessionId;
+  const current = await sGet(key, true) || {presentIds:[]};
+  if(!current.presentIds.includes(studentId)) current.presentIds.push(studentId);
+  await sSet(key, current, true);
+  state.pickedStudentId = studentId;
+  renderStudentFlow();
+}
+
+/* ---------- Camera / QR scan ---------- */
+async function startCamera(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    state.camStream = stream;
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    await video.play();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    state.camTimer = setInterval(()=>{
+      if(video.readyState !== video.HAVE_ENOUGH_DATA) return;
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      const img = ctx.getImageData(0,0,canvas.width,canvas.height);
+      if(window.jsQR){
+        const code = jsQR(img.data, img.width, img.height);
+        if(code && code.data){
+          resolveToken(code.data.trim().toUpperCase());
+        }
+      }
+    }, 400);
+  }catch(e){
+    showToast('تعذر فتح الكاميرا — استخدم الكود اليدوي');
+  }
+}
+function stopCamera(){
+  if(state.camTimer){ clearInterval(state.camTimer); state.camTimer=null; }
+  if(state.camStream){ state.camStream.getTracks().forEach(t=>t.stop()); state.camStream=null; }
+}
+
+/* ================= INIT ================= */
+render();
+</script>
+</body>
+</html>
